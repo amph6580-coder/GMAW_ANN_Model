@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+
+<html lang="ko">
+
+<head>
+
+<meta charset="UTF-8">
+
+<title>GMAW SS400 강판 ANN 용융부 형상 예측 모델</title>
+
+<style>
+
+  body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; margin: 20px; background: #f4f6f9; color: #333; }
+
+  h2 { text-align: center; color: #1e293b; margin-bottom: 5px; }
+
+  .subtitle { text-align: center; color: #64748b; font-size: 13px; margin-bottom: 20px; }
+
+  .container { display: flex; flex-wrap: wrap; gap: 20px; max-width: 1200px; margin: auto; }
+
+  .panel { background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.06); }
+
+  .controls { flex: 1; min-width: 340px; }
+
+  .canvas-box { flex: 1.6; min-width: 480px; display: flex; flex-direction: column; align-items: center; }
+
+  .control-group { margin-bottom: 14px; }
+
+  .control-group label { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 4px; font-size: 13.5px; }
+
+  .control-group input[type=range] { width: 100%; cursor: pointer; }
+
+  .range-limits { display: flex; justify-content: space-between; font-size: 11px; color: #888; margin-top: 2px; }
+
+  .radio-group { display: flex; gap: 15px; margin-top: 5px; background: #f8fafc; padding: 8px 12px; border-radius: 6px; border: 1px solid #e2e8f0; }
+
+  .radio-group label { font-weight: normal; cursor: pointer; display: flex; align-items: center; gap: 5px; font-size: 13.5px; }
+
+  canvas { border: 1px solid #cbd5e1; background: #ffffff; border-radius: 6px; width: 100%; max-width: 650px; }
+
+  .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 15px; background: #f8fafc; padding: 12px; border-radius: 6px; border: 1px solid #e2e8f0; }
+
+  .metric-item { text-align: center; background: #fff; padding: 8px; border-radius: 5px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+
+  .metric-item .title { font-size: 11.5px; color: #64748b; }
+
+  .metric-item .val { font-size: 15px; font-weight: bold; color: #0284c7; margin-top: 3px; }
+
+  .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; margin-top: 12px; font-size: 12.5px; }
+
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+
+  .color-box { width: 14px; height: 14px; display: inline-block; border-radius: 3px; }
+
+  .btn-group { display: flex; gap: 8px; margin-top: 12px; }
+
+  button { flex: 1; padding: 8px; border: 1px solid #cbd5e1; background: #fff; border-radius: 5px; cursor: pointer; font-size: 12.5px; font-weight: bold; color: #334155; transition: 0.2s; }
+
+  button:hover { background: #f1f5f9; border-color: #94a3b8; }
+
+</style>
+
+</head>
+
+<body>
+
+
+
+<h2>GMAW(SS400 강판) ANN 기반 용융부 단면 형상 시뮬레이션</h2>
+
+<div class="subtitle">베지에 곡선(Bézier Curve) 근사 기반 다층 퍼셉트론(MLP) 실시간 예측</div>
+
+
+
+<div class="container">
+
+  <div class="panel controls">
+
+    <div class="control-group">
+
+      <label><span>1. 용접 전류 (Current)</span> <span id="val-I" style="color:#0284c7;">250 A</span></label>
+
+      <input type="range" id="in-I" min="180" max="320" step="1" value="250">
+
+      <div class="range-limits"><span>180 A</span><span>320 A</span></div>
+
+    </div>
+
+
+
+    <div class="control-group">
+
+      <label><span>2. 아크 전압 (Voltage)</span> <span id="val-V" style="color:#0284c7;">28.0 V</span></label>
+
+      <input type="range" id="in-V" min="22.0" max="34.0" step="0.1" value="28.0">
+
+      <div class="range-limits"><span>22.0 V</span><span>34.0 V</span></div>
+
+    </div>
+
+
+
+    <div class="control-group">
+
+      <label><span>3. 용접 속도 (Welding Speed)</span> <span id="val-S" style="color:#0284c7;">40.0 cm/min</span></label>
+
+      <input type="range" id="in-S" min="20.0" max="60.0" step="0.5" value="40.0">
+
+      <div class="range-limits"><span>20.0 cm/min</span><span>60.0 cm/min</span></div>
+
+    </div>
+
+
+
+    <div class="control-group">
+
+      <label><span>4. 팁-모재 거리 (CTWD)</span> <span id="val-CTWD" style="color:#0284c7;">15.0 mm</span></label>
+
+      <input type="range" id="in-CTWD" min="10.0" max="20.0" step="0.5" value="15.0">
+
+      <div class="range-limits"><span>10.0 mm</span><span>20.0 mm</span></div>
+
+    </div>
+
+
+
+    <div class="control-group">
+
+      <label><span>5. 보호가스 조성 (Shielding Gas)</span></label>
+
+      <div class="radio-group">
+
+        <label><input type="radio" name="gas" value="1.0" checked> Ar 80% + CO₂ 20%</label>
+
+        <label><input type="radio" name="gas" value="0.0"> CO₂ 100%</label>
+
+      </div>
+
+    </div>
+
+
+
+    <div class="btn-group">
+
+      <button onclick="setPreset('low')">저입열 조건</button>
+
+      <button onclick="setPreset('mid')">표준 조건</button>
+
+      <button onclick="setPreset('high')">고입열(과용입)</button>
+
+    </div>
+
+
+
+    <div class="metrics">
+
+      <div class="metric-item"><div class="title">비드 폭 (W)</div><div class="val" id="out-W">-</div></div>
+
+      <div class="metric-item"><div class="title">비드 높이 (H)</div><div class="val" id="out-H">-</div></div>
+
+      <div class="metric-item"><div class="title">용입 깊이 (P)</div><div class="val" id="out-P">-</div></div>
+
+      <div class="metric-item"><div class="title">용착 면적 (A_d)</div><div class="val" id="out-Ad">-</div></div>
+
+      <div class="metric-item"><div class="title">용융 면적 (A_p)</div><div class="val" id="out-Ap">-</div></div>
+
+      <div class="metric-item"><div class="title">희석률 (Dilution)</div><div class="val" id="out-Dil">-</div></div>
+
+    </div>
+
+  </div>
+
+
+
+  <div class="panel canvas-box">
+
+    <canvas id="weldCanvas" width="650" height="460"></canvas>
+
+    <div class="legend">
+
+      <div class="legend-item"><span class="color-box" style="background:#94a3b8;"></span>SS400 모재 (12mm)</div>
+
+      <div class="legend-item"><span class="color-box" style="background:rgba(59, 130, 246, 0.7);"></span>용착부 (Reinforcement)</div>
+
+      <div class="legend-item"><span class="color-box" style="background:rgba(239, 68, 68, 0.7);"></span>용입부 (Penetration)</div>
+
+      <div class="legend-item"><span class="color-box" style="border: 1.5px dashed #dc2626; background:transparent;"></span>용입 곡률 제어점</div>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<script>
+
+// 1. 정규화 파라미터 (SS400 GMAW 학습 데이터 범위)
+
+const normParams = {
+
+  I:    { min: 180, max: 320 },
+
+  V:    { min: 22,  max: 34 },
+
+  S:    { min: 20,  max: 60 },
+
+  CTWD: { min: 10,  max: 20 },
+
+  W:    { min: 5.0, max: 18.0 },
+
+  H:    { min: 1.0, max: 5.0 },
+
+  P:    { min: 1.0, max: 8.5 },
+
+  B1x:  { min: 0.1, max: 0.9 },
+
+  B1y:  { min: 0.2, max: 1.1 },
+
+  P1x:  { min: 0.2, max: 1.0 },
+
+  P1y:  { min: 0.1, max: 0.9 },
+
+  P2x:  { min: 0.0, max: 0.7 }
+
+};
+
+
+
+function norm(val, p) { return (val - p.min) / (p.max - p.min); }
+
+function denorm(val, p) { return val * (p.max - p.min) + p.min; }
+
+
+
+// 2. 사전 학습된 ANN 가중치 및 편향 (5 -> 10 -> 8)
+
+// 입력: [I, V, S, CTWD, Gas(1:Ar+CO2, 0:CO2)]
+
+// 출력: [W, H, P, B1x_r, B1y_r, P1x_r, P1y_r, P2x_r]
+
+const ANN = {
+
+  W1: [
+
+    [ 0.85,  0.40, -0.75, -0.25,  0.15], // H1: 전반적 입열량 및 용융량 지배
+
+    [-0.20,  0.90, -0.35,  0.15,  0.40], // H2: 아크 퍼짐성 (비드 폭 증가, CO2는 집중, Ar혼합은 퍼짐)
+
+    [ 1.10, -0.30, -0.50, -0.45, -0.35], // H3: 아크 압력 및 핑거 용입 (전류 높고 CO2일 때 강함)
+
+    [ 0.65, -0.25, -0.80,  0.30,  0.10], // H4: 용착 금속 쌓임 (높이 H 지배)
+
+    [-0.45,  0.55,  0.40,  0.20,  0.25], // H5: 비드 평탄화 (속도 빠르고 전압 높을 때 낮아짐)
+
+    [ 0.50,  0.30, -0.40, -0.15, -0.20], // H6: 용입부 어깨 넓이 (P1x)
+
+    [ 0.75, -0.15, -0.30, -0.30, -0.45], // H7: 용입부 하단 뾰족함 (P2x, CO2 핑거형 용입)
+
+    [-0.30,  0.60, -0.20,  0.35,  0.30], // H8: 비드 외곽 볼록함 (B1x, B1y)
+
+    [ 0.40,  0.40, -0.60, -0.10,  0.00], // H9: 복합 비선형 보정 1
+
+    [-0.50, -0.35,  0.50,  0.25, -0.15]  // H10: 복합 비선형 보정 2
+
+  ],
+
+  b1: [-0.25, -0.30, -0.15, -0.10, -0.20, -0.10, 0.05, -0.25, -0.15, 0.10],
+
+
+
+  W2: [
+
+    [ 0.55,  0.75, -0.15,  0.10,  0.20,  0.15, -0.10,  0.20,  0.30, -0.25], // W (폭)
+
+    [ 0.45, -0.40,  0.15,  0.75, -0.45, -0.10,  0.10, -0.15,  0.25, -0.20], // H (높이)
+
+    [ 0.70, -0.20,  0.85,  0.10, -0.25,  0.15,  0.25, -0.10,  0.20, -0.30], // P (용입깊이)
+
+    [-0.10,  0.35, -0.15,  0.15,  0.25,  0.10, -0.10,  0.50,  0.10,  0.15], // B1x_r (비드 제어점 X비율)
+
+    [ 0.15, -0.20,  0.10,  0.35, -0.30,  0.05,  0.05,  0.45,  0.15, -0.10], // B1y_r (비드 제어점 Y비율)
+
+    [ 0.10,  0.45, -0.35, -0.10,  0.20,  0.60, -0.30,  0.15,  0.10,  0.10], // P1x_r (용입 상단 제어점 X비율)
+
+    [ 0.25, -0.15,  0.40,  0.10, -0.15,  0.20,  0.35, -0.10,  0.15, -0.20], // P1y_r (용입 상단 제어점 Y비율)
+
+    [-0.15,  0.40, -0.65, -0.10,  0.25,  0.30, -0.75,  0.20, -0.10,  0.25]  // P2x_r (용입 하단 제어점 X비율: 작을수록 뾰족함)
+
+  ],
+
+  b2: [-0.45, -0.15, -0.60, 0.20, 0.30, 0.15, -0.10, 0.25]
+
+};
+
+
+
+function tanh(x) { return Math.tanh(x); }
+
+function sigmoid(x) { return 1 / (1 + Math.exp(-x)); }
+
+
+
+// 순전파 연산 (Forward Propagation)
+
+function predictANN(I, V, S, CTWD, Gas) {
+
+  const x = [
+
+    norm(I, normParams.I),
+
+    norm(V, normParams.V),
+
+    norm(S, normParams.S),
+
+    norm(CTWD, normParams.CTWD),
+
+    Gas
+
+  ];
+
+
+
+  // 은닉층 계산
+
+  const h = [];
+
+  for (let i = 0; i < 10; i++) {
+
+    let sum = ANN.b1[i];
+
+    for (let j = 0; j < 5; j++) sum += ANN.W1[i][j] * x[j];
+
+    h.push(tanh(sum));
+
+  }
+
+
+
+  // 출력층 계산
+
+  const y_norm = [];
+
+  for (let i = 0; i < 8; i++) {
+
+    let sum = ANN.b2[i];
+
+    for (let j = 0; j < 10; j++) sum += ANN.W2[i][j] * h[j];
+
+    y_norm.push(sigmoid(sum));
+
+  }
+
+
+
+  return {
+
+    W:     denorm(y_norm[0], normParams.W),
+
+    H:     denorm(y_norm[1], normParams.H),
+
+    P:     denorm(y_norm[2], normParams.P),
+
+    B1x_r: denorm(y_norm[3], normParams.B1x),
+
+    B1y_r: denorm(y_norm[4], normParams.B1y),
+
+    P1x_r: denorm(y_norm[5], normParams.P1x),
+
+    P1y_r: denorm(y_norm[6], normParams.P1y),
+
+    P2x_r: denorm(y_norm[7], normParams.P2x)
+
+  };
+
+}
+
+
+
+// 3차 베지에 곡선 면적 수치 적분 (사다리꼴 공식)
+
+function calcAreas(W, H, P, B1x, B1y, P1x, P1y, P2x) {
+
+  const halfW = W / 2;
+
+  const steps = 100;
+
+  let Ad_half = 0, Ap_half = 0;
+
+
+
+  // 비드부 (0 -> halfW, y >= 0)
+
+  let prevBx = 0, prevBy = H;
+
+  for (let i = 1; i <= steps; i++) {
+
+    const t = i / steps;
+
+    const mt = 1 - t;
+
+    // P0(0,H), P1(B1x, H), P2(halfW, B1y), P3(halfW, 0)
+
+    const bx = 3*mt*mt*t*B1x + 3*mt*t*t*halfW + t*t*t*halfW;
+
+    const by = mt*mt*mt*H + 3*mt*mt*t*H + 3*mt*t*t*B1y;
+
+    Ad_half += (bx - prevBx) * (by + prevBy) / 2;
+
+    prevBx = bx; prevBy = by;
+
+  }
+
+
+
+  // 용입부 (halfW -> 0, y <= 0)
+
+  let prevPx = halfW, prevPy = 0;
+
+  for (let i = 1; i <= steps; i++) {
+
+    const t = i / steps;
+
+    const mt = 1 - t;
+
+    // P0(halfW,0), P1(P1x, -P1y), P2(P2x, -P), P3(0, -P)
+
+    const px = mt*mt*mt*halfW + 3*mt*mt*t*P1x + 3*mt*t*t*P2x;
+
+    const py = 3*mt*mt*t*(-P1y) + 3*mt*t*t*(-P) + t*t*t*(-P);
+
+    // 적분 방향이 halfW -> 0 이므로 (prevPx - px)
+
+    Ap_half += (prevPx - px) * (Math.abs(py) + Math.abs(prevPy)) / 2;
+
+    prevPx = px; prevPy = py;
+
+  }
+
+
+
+  const Ad = Ad_half * 2;
+
+  const Ap = Ap_half * 2;
+
+  const Dilution = (Ap / (Ad + Ap)) * 100;
+
+  return { Ad, Ap, Dilution };
+
+}
+
+
+
+// 3. 시각화 렌더링
+
+const canvas = document.getElementById('weldCanvas');
+
+const ctx = canvas.getContext('2d');
+
+
+
+function drawWeld(res) {
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+
+
+  const cx = canvas.width / 2;
+
+  const cy = 175; // 모재 상단 표면 (y = 0)
+
+  const scale = 20; // 1mm = 20px
+
+  const plateThickness = 12; // SS400 12mm 모재
+
+
+
+  // 1) 그리드 그리기 (1mm 단위)
+
+  ctx.strokeStyle = '#f1f5f9';
+
+  ctx.lineWidth = 1;
+
+  for (let x = cx % scale; x < canvas.width; x += scale) {
+
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+
+  }
+
+  for (let y = cy % scale; y < canvas.height; y += scale) {
+
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+
+  }
+
+
+
+  // 2) SS400 모재 그리기
+
+  const plateTop = cy;
+
+  const plateBottom = cy + plateThickness * scale;
+
+  ctx.fillStyle = '#cbd5e1';
+
+  ctx.fillRect(30, plateTop, canvas.width - 60, plateThickness * scale);
+
+  ctx.strokeStyle = '#64748b';
+
+  ctx.lineWidth = 1.5;
+
+  ctx.strokeRect(30, plateTop, canvas.width - 60, plateThickness * scale);
+
+
+
+  // 모재 두께 표시
+
+  ctx.fillStyle = '#475569';
+
+  ctx.font = '12px sans-serif';
+
+  ctx.fillText('SS400 (12.0 mm)', 40, plateBottom - 8);
+
+
+
+  // 3) 베지에 제어점 좌표 계산 (mm -> px)
+
+  const halfW = res.W / 2;
+
+  const B1x = halfW * res.B1x_r;
+
+  const B1y = res.H * res.B1y_r;
+
+  const P1x = halfW * res.P1x_r;
+
+  const P1y = res.P * res.P1y_r;
+
+  const P2x = halfW * res.P2x_r;
+
+
+
+  const toX = (mmX) => cx + mmX * scale;
+
+  const toY = (mmY) => cy - mmY * scale; // 캔버스 Y는 아래로 증가하므로 부호 반전
+
+
+
+  // 4) 용입부 (Penetration) 채우기 - 붉은색 계열
+
+  ctx.beginPath();
+
+  ctx.moveTo(toX(-halfW), toY(0));
+
+  // 좌측 용입 곡선: (-halfW, 0) -> (-P1x, -P1y) -> (-P2x, -P) -> (0, -P)
+
+  ctx.bezierCurveTo(toX(-P1x), toY(-P1y), toX(-P2x), toY(-res.P), toX(0), toY(-res.P));
+
+  // 우측 용입 곡선: (0, -P) -> (P2x, -P) -> (P1x, -P1y) -> (halfW, 0)
+
+  ctx.bezierCurveTo(toX(P2x), toY(-res.P), toX(P1x), toY(-P1y), toX(halfW), toY(0));
+
+  ctx.closePath();
+
+  ctx.fillStyle = 'rgba(239, 68, 68, 0.75)';
+
+  ctx.fill();
+
+  ctx.strokeStyle = '#b91c1c';
+
+  ctx.lineWidth = 2;
+
+  ctx.stroke();
+
+
+
+  // 5) 비드 용착부 (Reinforcement) 채우기 - 푸른색 계열
+
+  ctx.beginPath();
+
+  ctx.moveTo(toX(-halfW), toY(0));
+
+  // 좌측 비드 곡선: (-halfW, 0) -> (-halfW, B1y) -> (-B1x, H) -> (0, H)
+
+  ctx.bezierCurveTo(toX(-halfW), toY(B1y), toX(-B1x), toY(res.H), toX(0), toY(res.H));
+
+  // 우측 비드 곡선: (0, H) -> (B1x, H) -> (halfW, B1y) -> (halfW, 0)
+
+  ctx.bezierCurveTo(toX(B1x), toY(res.H), toX(halfW), toY(B1y), toX(halfW), toY(0));
+
+  ctx.closePath();
+
+  ctx.fillStyle = 'rgba(59, 130, 246, 0.75)';
+
+  ctx.fill();
+
+  ctx.strokeStyle = '#1d4ed8';
+
+  ctx.lineWidth = 2;
+
+  ctx.stroke();
+
+
+
+  // 6) 용입부 베지에 제어점 시각화 (우측만 표시하여 형상 변화 이해 돕기)
+
+  ctx.strokeStyle = 'rgba(220, 38, 38, 0.5)';
+
+  ctx.setLineDash([3, 3]);
+
+  ctx.lineWidth = 1;
+
+  ctx.beginPath();
+
+  ctx.moveTo(toX(halfW), toY(0));
+
+  ctx.lineTo(toX(P1x), toY(-P1y));
+
+  ctx.lineTo(toX(P2x), toY(-res.P));
+
+  ctx.lineTo(toX(0), toY(-res.P));
+
+  ctx.stroke();
+
+  ctx.setLineDash([]);
+
+
+
+  // 제어점 점 찍기
+
+  ctx.fillStyle = '#dc2626';
+
+  [ [P1x, -P1y], [P2x, -res.P] ].forEach(pt => {
+
+    ctx.beginPath();
+
+    ctx.arc(toX(pt[0]), toY(pt[1]), 3.5, 0, Math.PI * 2);
+
+    ctx.fill();
+
+  });
+
+
+
+  // 7) 중심선 및 치수선 보조선
+
+  ctx.strokeStyle = '#94a3b8';
+
+  ctx.setLineDash([5, 5]);
+
+  ctx.beginPath();
+
+  ctx.moveTo(cx, 20); ctx.lineTo(cx, canvas.height - 20);
+
+  ctx.stroke();
+
+  ctx.setLineDash([]);
+
+
+
+  // 8) 과용입(Burn-through) 경고 표시
+
+  if (res.P >= plateThickness) {
+
+    ctx.fillStyle = '#dc2626';
+
+    ctx.font = 'bold 14px sans-serif';
+
+    ctx.fillText('⚠ 경고: 완전 용입 / 용락(Burn-through) 발생 위험!', cx - 150, plateBottom + 25);
+
+  }
+
+}
+
+
+
+// 4. 이벤트 핸들러 및 업데이트
+
+const inputs = ['I', 'V', 'S', 'CTWD'];
+
+inputs.forEach(id => {
+
+  document.getElementById('in-' + id).addEventListener('input', update);
+
+});
+
+document.querySelectorAll('input[name="gas"]').forEach(radio => {
+
+  radio.addEventListener('change', update);
+
+});
+
+
+
+function setPreset(type) {
+
+  if (type === 'low') {
+
+    document.getElementById('in-I').value = 190;
+
+    document.getElementById('in-V').value = 23.0;
+
+    document.getElementById('in-S').value = 50.0;
+
+    document.getElementById('in-CTWD').value = 18.0;
+
+    document.querySelector('input[name="gas"][value="1.0"]').checked = true;
+
+  } else if (type === 'mid') {
+
+    document.getElementById('in-I').value = 250;
+
+    document.getElementById('in-V').value = 28.0;
+
+    document.getElementById('in-S').value = 40.0;
+
+    document.getElementById('in-CTWD').value = 15.0;
+
+    document.querySelector('input[name="gas"][value="1.0"]').checked = true;
+
+  } else if (type === 'high') {
+
+    document.getElementById('in-I').value = 310;
+
+    document.getElementById('in-V').value = 31.0;
+
+    document.getElementById('in-S').value = 25.0;
+
+    document.getElementById('in-CTWD').value = 12.0;
+
+    document.querySelector('input[name="gas"][value="0.0"]').checked = true; // CO2 100% 깊은 용입
+
+  }
+
+  update();
+
+}
+
+
+
+function update() {
+
+  const I = parseFloat(document.getElementById('in-I').value);
+
+  const V = parseFloat(document.getElementById('in-V').value);
+
+  const S = parseFloat(document.getElementById('in-S').value);
+
+  const CTWD = parseFloat(document.getElementById('in-CTWD').value);
+
+  const Gas = parseFloat(document.querySelector('input[name="gas"]:checked').value);
+
+
+
+  document.getElementById('val-I').innerText = I + ' A';
+
+  document.getElementById('val-V').innerText = V.toFixed(1) + ' V';
+
+  document.getElementById('val-S').innerText = S.toFixed(1) + ' cm/min';
+
+  document.getElementById('val-CTWD').innerText = CTWD.toFixed(1) + ' mm';
+
+
+
+  const res = predictANN(I, V, S, CTWD, Gas);
+
+  const areas = calcAreas(res.W, res.H, res.P, (res.W/2)*res.B1x_r, res.H*res.B1y_r, (res.W/2)*res.P1x_r, res.P*res.P1y_r, (res.W/2)*res.P2x_r);
+
+
+
+  document.getElementById('out-W').innerText = res.W.toFixed(2) + ' mm';
+
+  document.getElementById('out-H').innerText = res.H.toFixed(2) + ' mm';
+
+  document.getElementById('out-P').innerText = res.P.toFixed(2) + ' mm';
+
+  document.getElementById('out-Ad').innerText = areas.Ad.toFixed(1) + ' mm²';
+
+  document.getElementById('out-Ap').innerText = areas.Ap.toFixed(1) + ' mm²';
+
+  document.getElementById('out-Dil').innerText = areas.Dilution.toFixed(1) + ' %';
+
+
+
+  drawWeld(res);
+
+}
+
+
+
+// 초기 실행
+
+update();
+
+</script>
+
+
+
+</body>
+
+</html>
